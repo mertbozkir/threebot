@@ -11,8 +11,6 @@ import { useApp } from "../store";
 const LIVE_FROM = 56;
 const EYE = "var(--bot-eye-bg, var(--bg-chat))";
 
-// Building an avatar's volume costs tens of milliseconds each (far more on a phone), and a roster holds many.
-// Draw the flat silhouette at once, then build the live avatar once it is near the viewport, one per idle slice.
 const pending: (() => void)[] = [];
 let pumping = false;
 function whenIdle(task: () => void) {
@@ -20,26 +18,32 @@ function whenIdle(task: () => void) {
   if (pumping) return;
   pumping = true;
   const next = () => {
-    const run = () => { pending.shift()?.(); if (pending.length) next(); else pumping = false; };
+    const run = () => {
+      try {
+        pending.shift()?.();
+      } finally {
+        if (pending.length) next();
+        else pumping = false;
+      }
+    };
     if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 800 });
     else setTimeout(run, 16);
   };
   next();
 }
 
-/** Whether a deferred avatar may build: it is on, or within 200px of, the viewport. Avatars that mount
- * at once never watch, so no viewport callback can fire after their mount and rebuild the canvas. */
 function useNearViewport(element: React.RefObject<HTMLElement | null>, deferred: boolean): boolean {
-  const [near, setNear] = useState(!deferred || typeof IntersectionObserver === "undefined");
+  const [seenNearViewport, setSeenNearViewport] = useState(false);
+  const canObserve = typeof IntersectionObserver !== "undefined";
   useEffect(() => {
-    if (!deferred || near) return;
+    if (!deferred || seenNearViewport || !canObserve) return;
     const node = element.current;
     if (!node) return;
-    const observer = new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) setNear(true); }, { rootMargin: "200px" });
+    const observer = new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) setSeenNearViewport(true); }, { rootMargin: "200px" });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [element, deferred, near]);
-  return near;
+  }, [element, deferred, seenNearViewport, canObserve]);
+  return seenNearViewport || !canObserve;
 }
 
 export function ObjectAvatar({ definition, color, size, state, still = false }: { definition: AvatarDefinition; color?: string; size: number; state: AvatarState; still?: boolean }) {
@@ -56,9 +60,7 @@ export function ObjectAvatar({ definition, color, size, state, still = false }: 
   latest.current = options;
   const frame = useRef<HTMLSpanElement>(null);
   const near = useNearViewport(frame, !live);
-  const [mounted, setMounted] = useState(false);
 
-  // Live (roster and hero) avatars are few and in view, so they mount at once; list-size ones wait.
   useLayoutEffect(() => {
     if (!live && !near) return;
     let active = true;
@@ -67,16 +69,12 @@ export function ObjectAvatar({ definition, color, size, state, still = false }: 
       if (!active || !host.current) return;
       instance = mountAvatar(host.current, latest.current());
       avatar.current = instance;
-      setMounted(true);
     };
     if (live) mount(); else whenIdle(mount);
     return () => {
       active = false;
       instance?.destroy();
       avatar.current = null;
-      // Whatever tore the canvas down — unmount or a resize across the live cutoff — brings the
-      // silhouette back, so a deferred avatar never sits blank waiting for its rebuild.
-      setMounted(false);
     };
   }, [live, near]);
   const theme = useApp((s) => s.settings?.theme);
@@ -91,14 +89,12 @@ export function ObjectAvatar({ definition, color, size, state, still = false }: 
   // The renderer draws no outline, so a fill that blends into the page gets one as a tight shadow.
   const outline = ink?.edge ? { filter: `drop-shadow(0 0 0.6px ${ink.edge}) drop-shadow(0 0 0.6px ${ink.edge})` } : undefined;
   return (
-    <span ref={frame} className="relative block size-full" style={outline}>
+    <span ref={frame} className="relative block size-full [&>span:not(:empty)+svg]:hidden" style={outline}>
       <span ref={host} className="block size-full" />
-      {!mounted && (
-        <svg viewBox="0 0 100 100" className="absolute inset-0 size-full" aria-hidden="true">
-          <path d={definition.body.path} style={{ fill }} />
-          {[-1, 1].map((side) => <ellipse key={side} cx={definition.eyes.x + side * definition.eyes.spacing} cy={definition.eyes.y} rx={4.5 * (definition.eyes.scale ?? 1)} ry={6.5 * (definition.eyes.scale ?? 1)} style={{ fill: eye }} />)}
-        </svg>
-      )}
+      <svg viewBox="0 0 100 100" className="pointer-events-none absolute inset-0 size-full" aria-hidden="true">
+        <path d={definition.body.path} style={{ fill }} />
+        {[-1, 1].map((side) => <ellipse key={side} cx={definition.eyes.x + side * definition.eyes.spacing} cy={definition.eyes.y} rx={4.5 * (definition.eyes.scale ?? 1)} ry={6.5 * (definition.eyes.scale ?? 1)} style={{ fill: eye }} />)}
+      </svg>
     </span>
   );
 }
