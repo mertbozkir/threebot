@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { FileText, Grid2x2Plus, Clock, MessageSquareText, Search, X } from "lucide-react";
 import { Avatar, GroupAvatar } from "./Avatar";
-import { Modal } from "./ui";
+import { SearchDialogFrame } from "./SearchDialogFrame";
 import { botReferenceKey, navigateSearchHit, openDialog, selectThread, showRoom, toast, useApp, type SearchFilter } from "../store";
 import { t3 } from "../lib/t3";
 import { executorApi, type ExecutorApp } from "../lib/executor";
@@ -24,6 +24,10 @@ type Result =
   | { kind: "routine"; key: string; bot: Bot; title: string; detail: string };
 
 export function SearchDialog() {
+  return <SearchDialogFrame><SearchDialogContent /></SearchDialogFrame>;
+}
+
+export function SearchDialogContent() {
   const bots = useApp((s) => s.bots);
   const rooms = useApp((s) => s.rooms);
   const historicalBots = useApp((s) => s.historicalBots);
@@ -130,7 +134,7 @@ export function SearchDialog() {
     else if (result.bot.mainThreadId) { selectThread(result.bot, result.bot.mainThreadId, true); if (result.kind === "routine") useApp.setState({ detailsOpen: true, detailsTab: "details" }); }
   };
   return (
-    <Modal onClose={() => openDialog(null)} className="search-dialog mt-[-20vh] w-[560px]">
+    <>
       <div className="search-field flex items-center gap-2.5 border-b border-line px-4">
         <span className="search-input flex min-w-0 flex-1 items-center gap-2.5">
           <Search size={16} className="shrink-0 text-muted" />
@@ -174,6 +178,6 @@ export function SearchDialog() {
         ))}
       </div>
       {resource && <WorkspaceResourceViewer resource={resource.bot.mainThreadId ? { _tag: "workspace-file", threadId: resource.bot.mainThreadId, path: resource.path } : null} title={resource.title} onClose={() => setResource(null)} />}
-    </Modal>
+    </>
   );
 }

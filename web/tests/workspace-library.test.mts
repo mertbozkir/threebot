@@ -38,7 +38,7 @@ const bundle = await buildOnce({
       export { createRoot } from 'react-dom/client';
     ` : undefined,
     transform: (code, id) => isModule(id, chat) ? { code: code + '\nexport { MessageContent };', map: null } : undefined,
-  }], build: { ssr: 'virtual:workspace-test', write: false, rollupOptions: { output: { inlineDynamicImports: true } } },
+  }], build: { ssr: 'virtual:workspace-test', write: false, rollupOptions: { output: { codeSplitting: false } } },
 });
 const entry = entryChunk(bundle);
 assert.ok(entry);

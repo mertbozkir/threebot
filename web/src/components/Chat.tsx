@@ -13,7 +13,7 @@ import { fileGlyphKind, fileTypeLabel, messageFileLinks, soloFileLinkParagraph, 
 import { FileCard as DocumentCard } from "./FileCard";
 import { MessageFileStack } from "./MessageFileStack";
 import { RichMarkdown } from "./RichMarkdown";
-import { lazyInline } from "./Lazy";
+import { lazyInlineWithFallback } from "./Lazy";
 import { parseItemLink } from "../lib/projects";
 import { ChatMessageActions } from "./ChatMessageActions";
 import { ChatAttachmentList, PendingAttachments } from "./ChatAttachments";
@@ -54,7 +54,7 @@ import { activeMentionQuery, mentionEdit, mentionSuggestions, type MentionBot } 
 import { useChatScroll } from "../lib/chatScroll";
 import "../mobile-chat.css";
 
-const BoardItemChip = lazyInline<{ id: string; children?: React.ReactNode }>(() => import("./Projects").then((m) => ({ default: m.BoardItemChip })));
+const BoardItemChip = lazyInlineWithFallback<{ id: string; children?: React.ReactNode }>(() => import("./Projects").then((m) => ({ default: m.BoardItemChip })));
 
 const ConversationWork = memo(function ConversationWork({ threadId, readOnly }: { threadId: string; readOnly: boolean }) {
   const state = useRuntimeWork(threadId);

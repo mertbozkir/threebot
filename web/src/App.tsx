@@ -13,6 +13,7 @@ import { UsageStatsPrompt } from "./components/UsageStats";
 import { Sidebar } from "./components/Sidebar";
 import { useAutoUpdateNotice } from "./components/RemoteAccess";
 import { lazyScreen } from "./components/Lazy";
+import { SearchDialogFrame } from "./components/SearchDialogFrame";
 import { RoomDialog } from "./components/Rooms";
 import { RoomView } from "./components/RoomView";
 import { ColumnDivider } from "./components/ColumnDivider";
@@ -25,9 +26,20 @@ import { runBackGuard } from "./lib/backGuard";
 import "./home-avatar.css";
 import { DEFAULT_PALETTE, isDarkMode } from "./lib/themes";
 
-// Split out of the app shell: few sessions open the board or search, and both are large.
-const ProjectsPage = lazyScreen<{ narrow: boolean; onBack?: () => void }>(() => import("./components/Projects").then((m) => ({ default: m.ProjectsPage })), "Projects");
-const SearchDialog = lazyScreen<Record<string, never>>(() => import("./components/SearchDialog").then((m) => ({ default: m.SearchDialog })), "search", { overlay: true, onClose: () => openDialog(null) });
+const ProjectsPage = lazyScreen<{ narrow: boolean; onBack?: () => void }>(
+  () => import("./components/Projects").then((module) => ({ default: module.ProjectsPage })),
+  "Projects",
+  (fallback, { onBack }) => (
+    <div className="flex min-w-0 flex-1 flex-col bg-chat">
+      {onBack && <Pill className="m-3 self-start" onClick={onBack}>Back</Pill>}
+      {fallback}
+    </div>
+  ),
+);
+const SearchDialogContent = lazyScreen<Record<string, never>>(
+  () => import("./components/SearchDialog").then((module) => ({ default: module.SearchDialogContent })),
+  "search",
+);
 
 function useTheme() {
   const theme = useApp((s) => s.settings?.theme ?? "dark");
@@ -270,7 +282,7 @@ function Dialogs() {
       {dialog === "new-bot" && <NewBotDialog />}
       {dialog === "adopt-project" && <AdoptProjectDialog />}
       {dialog === "settings" && <SettingsDialog />}
-      {dialog === "search" && <SearchDialog />}
+      {dialog === "search" && <SearchDialogFrame><SearchDialogContent /></SearchDialogFrame>}
       {dialog === "mobile" && <MobileDialog />}
       {dialog === "connect-apps" && <ConnectApps />}
       {typeof dialog === "object" && dialog?.kind === "connect-apps" && <ConnectApps initialUrl={dialog.url} />}

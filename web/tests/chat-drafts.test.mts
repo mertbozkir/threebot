@@ -40,7 +40,7 @@ const bundle = await buildOnce({
       export { chatDraft } from ${JSON.stringify(`${src}lib/chatDrafts.ts`)};` : undefined,
     transform: (code, id) => isModule(id, `${src}components/Chat.tsx`) ? { code: `${code}\nexport { Composer };`, map: null } : undefined,
   }],
-  ssr: { noExternal: true }, build: { ssr: "virtual:chat-drafts", write: false, rollupOptions: { output: { inlineDynamicImports: true } } },
+  ssr: { noExternal: true }, build: { ssr: "virtual:chat-drafts", write: false, rollupOptions: { output: { codeSplitting: false } } },
 });
 const entry = entryChunk(bundle);
 assert.ok(entry);
