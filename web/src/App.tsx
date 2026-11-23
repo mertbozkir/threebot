@@ -7,13 +7,12 @@ import { ConnectApps } from "./components/ConnectApps";
 import { Details } from "./components/Details";
 import { DeleteBotDialog, NewBotDialog, RenameBotDialog } from "./components/NewBotDialog";
 import { AdoptProjectDialog } from "./components/AdoptProjectDialog";
-import { SearchDialog } from "./components/SearchDialog";
 import { MobileDialog } from "./components/MobileDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { UsageStatsPrompt } from "./components/UsageStats";
 import { Sidebar } from "./components/Sidebar";
 import { useAutoUpdateNotice } from "./components/RemoteAccess";
-import { ProjectsPage } from "./components/Projects";
+import { lazyScreen } from "./components/Lazy";
 import { RoomDialog } from "./components/Rooms";
 import { RoomView } from "./components/RoomView";
 import { ColumnDivider } from "./components/ColumnDivider";
@@ -25,6 +24,10 @@ import { navigationFor, navigationUrl, readNavigation, restoreNavigation } from 
 import { runBackGuard } from "./lib/backGuard";
 import "./home-avatar.css";
 import { DEFAULT_PALETTE, isDarkMode } from "./lib/themes";
+
+// Split out of the app shell: few sessions open the board or search, and both are large.
+const ProjectsPage = lazyScreen<{ narrow: boolean; onBack?: () => void }>(() => import("./components/Projects").then((m) => ({ default: m.ProjectsPage })), "Projects");
+const SearchDialog = lazyScreen<Record<string, never>>(() => import("./components/SearchDialog").then((m) => ({ default: m.SearchDialog })), "search", { overlay: true, onClose: () => openDialog(null) });
 
 function useTheme() {
   const theme = useApp((s) => s.settings?.theme ?? "dark");
