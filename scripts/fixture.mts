@@ -37,6 +37,13 @@ function macSandboxProfile(root: string, git: string | null = null) {
   // The adopt scenario's gateway runs git (and only git) on the fixture's own repo.
   if (git) runtimeReads.push(path.resolve(path.dirname(git), '..'));
   const subpaths = [root, serverDir, staticDir, '/System', '/usr/lib', ...runtimeReads];
+  // LOCAL MEASUREMENT ONLY (uncommitted): a worktree's node_modules may be a symlink to a shared
+  // install outside the repo, and sandbox subpaths don't follow symlinks. Allow the real path too.
+  for (const dir of [serverDir, staticDir]) {
+    for (const candidate of [dir, path.join(dir, 'node_modules')]) {
+      try { const real = realpathSync(candidate); if (real !== candidate) subpaths.push(real); } catch { /* missing is fine */ }
+    }
+  }
   return `(version 1)
 (allow default)
 (deny file-read-data)

@@ -494,6 +494,10 @@ export const AVATAR_SAMPLES = [
     slug: id, name: id[0].toUpperCase() + id.slice(1), shape: `object:${id}`, primary: false, pinned: true,
     color: ['orange', 'purple', 'blue', 'pink', 'green', 'red', 'yellow', 'teal', 'green', 'violet'][index] })),
   ...AVATAR_OWN.map((own, index) => ({ slug: own.id.slice('fixture-'.length), name: own.name, shape: `object:${own.id}`, avatarDefinition: own, color: ['brown', 'gray'][index], primary: false, pinned: true })),
+  // Local measurement only (uncommitted): a long roster of object avatars.
+  ...['cat', 'ghost', 'rocket', 'mug', 'cloud', 'book', 'bunny', 'lightbulb', 'sprout', 'controller', 'cat', 'ghost', 'rocket', 'mug', 'cloud', 'book', 'bunny', 'lightbulb', 'sprout', 'controller', 'cat', 'ghost', 'rocket', 'mug', 'cloud', 'book', 'bunny', 'lightbulb'].flatMap((id, index) => [{
+    slug: `${id}-${index + 2}`, name: id[0].toUpperCase() + id.slice(1) + ' ' + (index + 2), shape: `object:${id}`, primary: false, pinned: true,
+    color: ['orange', 'purple', 'blue', 'pink', 'green', 'red', 'yellow', 'teal', 'green', 'violet'][index % 10] }] as typeof AVATAR_SAMPLES),
   // Custom colours at the edges: near-black, near-white and very saturated, on a shape and an object.
   { slug: 'ink', name: 'Ink', shape: 'ball', color: '#15131c', primary: false, pinned: true },
   { slug: 'paper', name: 'Paper', shape: 'squircle', color: '#fbf9f2', primary: false, pinned: true },
