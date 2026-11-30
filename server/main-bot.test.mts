@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, rm, rename, stat, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -123,4 +123,52 @@ test('settings instruction refresh and replacement share the writer, so old prom
   await Promise.all([registry.refreshInstructions(), registry.select('beta'), registry.refreshInstructions()]);
   assert.doesNotMatch(instructions.get('alpha')!, /You are the primary Bot/);
   assert.match(instructions.get('beta')!, /You are the primary Bot/);
+});
+
+test('cached roster follows external metadata, additions, removals, trash and restore', async (t) => {
+  const { registry, botsRoot, file } = await fixture(t, { alpha: { primary: true }, beta: { mainThreadId: 'thread-b' } });
+  const timestamp = new Date('2026-01-02T00:00:00Z');
+  await utimes(file('beta'), timestamp, timestamp);
+  const first = await registry.list();
+  assert.deepEqual(await registry.list(), first);
+  const beta = JSON.parse(await readFile(file('beta'), 'utf8'));
+  const replacement = file('beta') + '.replacement';
+  await writeFile(replacement, JSON.stringify({ ...beta, name: 'Beta' }));
+  await utimes(replacement, timestamp, timestamp);
+  const original = await stat(file('beta'));
+  const updated = await stat(replacement);
+  assert.equal(updated.size, original.size);
+  assert.equal(updated.mtimeMs, original.mtimeMs);
+  await rename(replacement, file('beta'));
+  assert.equal((await registry.get('beta'))?.name, 'Beta');
+  assert.equal((await registry.save('beta', { name: 'Changed' })).name, 'Changed');
+  assert.equal((await registry.get('beta'))?.name, 'Changed');
+  await mkdir(path.dirname(file('gamma')), { recursive: true });
+  await writeFile(file('gamma'), JSON.stringify({ name: 'Gamma' }));
+  assert.equal((await registry.list()).length, 3);
+  assert.equal((await registry.get('gamma'))?.createdAt, (await stat(file('gamma'))).birthtime.toISOString());
+  await rm(path.join(botsRoot, 'gamma'), { recursive: true });
+  assert.equal((await registry.list()).length, 2);
+  const trash = path.join(botsRoot, '.botapp/trash');
+  assert.deepEqual(await archivedBotIdentities(trash), []);
+  await registry.remove('beta');
+  const archived = await archivedBotIdentities(trash);
+  assert.equal(archived[0].name, 'Changed');
+  assert.deepEqual(await archivedBotIdentities(trash), archived);
+  await writeFile(path.join(archived[0].workspaceRoot, '.bot/bot.json'), JSON.stringify({ ...beta, name: 'Archived edit' }));
+  assert.equal((await archivedBotIdentities(trash))[0].name, 'Archived edit');
+  await rename(archived[0].workspaceRoot, path.join(botsRoot, 'beta'));
+  assert.deepEqual(await archivedBotIdentities(trash), []);
+  assert.equal((await registry.get('beta'))?.name, 'Archived edit');
+});
+
+test('cached metadata does not expose mutable nested state and external primary flags are repaired', async (t) => {
+  const { registry, file } = await fixture(t, { alpha: { primary: true, extra: { value: 1 } }, beta: {} });
+  const first = await registry.list();
+  (first[0].extra as { value: number }).value = 99;
+  assert.equal(((await registry.get('alpha'))!.extra as { value: number }).value, 1);
+  const beta = JSON.parse(await readFile(file('beta'), 'utf8'));
+  await writeFile(file('beta'), JSON.stringify({ ...beta, primary: true }));
+  assertMain(await registry.list(), 'alpha');
+  assert.equal(JSON.parse(await readFile(file('beta'), 'utf8')).primary, false);
 });

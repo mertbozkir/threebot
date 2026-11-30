@@ -1,5 +1,6 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { createJsonCache, mapMetadata } from "./cached-json.mts";
 import { ADOPTED_DATA, readAdopted, type AdoptedBot } from "./adopted-bots.mts";
 
 /** A Bot as the app sees it: its `.bot/bot.json`, with defaults filled in, plus where its folder is. */
@@ -43,6 +44,7 @@ async function writeJson(file: string, value: unknown) {
 export function createMainBotRegistry({ botsRoot, onBotChanged = async () => {} }: { botsRoot: string; onBotChanged?: (bot: Bot) => Promise<unknown> }) {
   const selectionFile = path.join(botsRoot, ".botapp", "main-bot.json");
   let pending: Promise<unknown> = Promise.resolve();
+  const metadataCache = createJsonCache();
   function exclusive<T>(operation: () => T | Promise<T>): Promise<T> {
     const result = pending.then(operation);
     pending = result.catch(() => {});
@@ -62,32 +64,34 @@ export function createMainBotRegistry({ botsRoot, onBotChanged = async () => {} 
       if (error.code === "ENOENT") return [];
       throw error;
     });
-    const bots: Bot[] = [];
-    const add = async (slug: string, entry: AdoptedBot | null) => {
-      const meta = await readJson(metadataFile(slug), null);
-      if (!meta) return;
-      const createdAt = meta.createdAt ?? (await fs.stat(metadataFile(slug))).birthtime.toISOString();
+    const slugs = [
+      ...entries.filter((entry) => entry.isDirectory() && SLUG.test(entry.name) && !adopted.has(entry.name)).map((entry) => entry.name),
+      ...[...adopted.keys()].filter((slug) => SLUG.test(slug)),
+    ];
+    const files = slugs.map((slug) => ({ slug, file: metadataFile(slug) }));
+    metadataCache.retain(new Set(files.map(({ file }) => file)));
+    const bots = await mapMetadata(files, async ({ slug, file }): Promise<Bot | null> => {
+      const metadata = await metadataCache.read(file);
+      if (!metadata?.value) return null;
+      const meta = metadata.value as Record<string, unknown>;
+      const entry = adopted.get(slug);
       const workspaceRoot = directory(slug);
-      bots.push({
+      return {
         label: "", shape: "sphere", color: "teal", section: null, pinned: false,
         hidden: false, primary: false, notifications: true, projectId: null, mainThreadId: null,
         ...meta, name: typeof meta.name === "string" && meta.name.trim() ? meta.name : slug,
-        createdAt, slug, workspaceRoot, adopted: Boolean(entry), environmentId: entry?.environmentId ?? "local",
+        createdAt: (meta.createdAt as string | undefined) ?? new Date(metadata.birthtimeMs).toISOString(),
+        slug, workspaceRoot, adopted: Boolean(entry), environmentId: entry?.environmentId ?? "local",
         dataDir: entry ? path.join(workspaceRoot, ADOPTED_DATA) : workspaceRoot,
-      });
-    };
-    for (const entry of entries) {
-      if (!entry.isDirectory() || !SLUG.test(entry.name)) continue;
-      // An adopted Bot owns its slug; a BOTS_ROOT folder with the same name waits until it's renamed.
-      if (adopted.has(entry.name)) continue;
-      await add(entry.name, null);
-    }
-    for (const entry of adopted.values()) if (SLUG.test(entry.slug)) await add(entry.slug, entry);
-    return bots.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.slug.localeCompare(b.slug));
+      };
+    });
+    return bots.filter((bot) => bot !== null).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.slug.localeCompare(b.slug));
   }
 
   async function persistMetadata(bot: { slug: string; [key: string]: unknown }) {
-    await writeJson(metadataFile(bot.slug), withoutDerived(bot));
+    const file = metadataFile(bot.slug);
+    await writeJson(file, withoutDerived(bot));
+    metadataCache.invalidate(file);
   }
 
   async function reconcile() {
