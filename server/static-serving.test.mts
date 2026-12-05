@@ -173,7 +173,7 @@ describe("chat data from T3 is compressed on its way to the browser", () => {
   });
   after(async () => { await gateway.stop(); t3.closeAllConnections(); t3.close(); });
 
-  test("a page of history is compressed, and an event stream passes through", async () => {
+  test("a page of history is compressed, and event streams and files pass through", async () => {
     const page = await request(gateway.tailnet, "/t3/api/orchestration/threads/sample/history", { ...me, "accept-encoding": "gzip, br" });
     assert.equal(page.headers["content-encoding"], "br");
     assert.equal(page.headers.vary, "Origin, Accept-Encoding");
@@ -181,6 +181,8 @@ describe("chat data from T3 is compressed on its way to the browser", () => {
     const events = await request(gateway.tailnet, "/t3/api/orchestration/threads/sample/events", { ...me, "accept-encoding": "br" });
     assert.equal(events.headers["content-encoding"], undefined);
     assert.equal(events.body.toString(), history);
+    const file = await request(gateway.tailnet, "/t3/api/assets/report.json", { ...me, "accept-encoding": "br" }, "HEAD");
+    assert.equal(file.headers["content-length"], undefined, "a file card would show this length as the file's size");
   });
 
   test("a chat opens over a compressed WebSocket", async () => {

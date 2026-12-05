@@ -143,6 +143,19 @@ test('scrolling up loads earlier messages until one load fails, and the button t
   assert.match(host.textContent, /Message 90/);
 });
 
+test('earlier messages that arrive after switching chats leave the new chat at its latest message', async () => {
+  const rows = (from, to) => Object.fromEntries(Array.from({ length: to - from }, (_, index) => [`row-${from + index}`, message(`row-${from + index}`, from + index)]));
+  const long = { ...projection(alpha.mainThreadId), items: rows(0, 30) };
+  await act(async () => useApp.setState({ threadData: { ...data, [alpha.mainThreadId]: long, [childId]: { ...long, items: rows(100, 110), hasMoreHistory: true, historyCursor: 'page-1' } } }));
+  let answer;
+  globalThis.fetch = (url) => new Promise<Response>((resolve) => { if (String(url).includes('/history')) answer = resolve; });
+  await render(alpha, childId);
+  await act(async () => [...host.querySelectorAll('button')].find((button) => button.textContent.includes('Load earlier')).click());
+  await render(alpha);
+  await act(async () => { answer(new Response(JSON.stringify({ items: Object.values(rows(90, 100)).map((item) => ({ item })), hasMoreHistory: false }))); await new Promise((resolve) => setTimeout(resolve)); });
+  assert.equal(host.querySelectorAll('[data-chat-entry]').length, 20);
+});
+
 test('a long chat shows the day of its latest messages before earlier ones are loaded', async () => {
   const items = Object.fromEntries(Array.from({ length: 30 }, (_, index) => {
     const value = { ...message(`day-${index}`, index), text: `Message ${index}` };

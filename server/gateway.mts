@@ -1389,7 +1389,7 @@ async function proxyT3(req: IncomingMessage, res: ServerResponse, t3Path: string
     if (!["content-encoding", "content-length", "transfer-encoding", "connection", "set-cookie"].includes(k)) out[k] = v;
   });
   // A page of chat history is about 800 kB of JSON, and nothing between here and a phone compresses it.
-  if (upstream.status === 200 && /^application\/json\b/.test(out["content-type"] ?? "")) {
+  if (req.method === "GET" && t3Path.startsWith("/api/orchestration/") && upstream.status === 200 && /^application\/json(;|$)/.test(out["content-type"] ?? "")) {
     const raw = Buffer.from(await upstream.arrayBuffer());
     const encoding = isCompressible(".json", raw.length) ? pickEncoding(req.headers["accept-encoding"]) : "identity";
     const encoded = encoding === "br" || encoding === "gzip";

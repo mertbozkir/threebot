@@ -178,14 +178,14 @@ export function Chat({ bot, threadId = bot.mainThreadId, onBack, embedded = fals
   const openDay = visibleEntries[0]?.kind === "date" ? undefined : entries.slice(0, hiddenCount).findLast((e) => e.kind === "date");
   // Older rows of a bounded thread come from T3 page by page; reveal them once they've rendered as hidden entries.
   const [olderLoading, setOlderLoading] = useState(false);
-  const [revealOlder, setRevealOlder] = useState(false);
+  const [revealOlder, setRevealOlder] = useState<string | null>(null);
   const [stuckThread, setStuckThread] = useState<string | null>(null);
-  useEffect(() => { if (revealOlder && hiddenCount > 0) { setRevealOlder(false); loadEarlier(); } }, [revealOlder, hiddenCount, loadEarlier]);
+  useEffect(() => { if (revealOlder && revealOlder === threadId && hiddenCount > 0) { setRevealOlder(null); loadEarlier(); } }, [revealOlder, threadId, hiddenCount, loadEarlier]);
   const showEarlier = () => {
     if (hiddenCount > 0) return loadEarlier();
     if (!threadId || olderLoading) return;
     setOlderLoading(true);
-    void loadOlderMessages(threadId).then((added) => { setRevealOlder(added); setStuckThread(added ? null : threadId); }).finally(() => setOlderLoading(false));
+    void loadOlderMessages(threadId).then((added) => { setRevealOlder(added ? threadId : null); setStuckThread(added ? null : threadId); }).finally(() => setOlderLoading(false));
   };
   // Scrolling up loads earlier messages before the top is reached. After a failed load, the button is there to try again.
   const earlierButton = useRef<HTMLButtonElement>(null);
