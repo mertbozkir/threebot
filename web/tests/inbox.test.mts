@@ -204,11 +204,14 @@ test('dragging a Bot moves it to a section, out of it and to the pinned Bots',as
  const moved={...bot,slug:'moved',name:'Moved',primary:false,pinned:false,section:'Work',mainThreadId:'moved-main'};
  useApp.setState({bots:{main:{...bot,slug:'main',name:'Main',primary:true},moved},settings:{...useApp.getState().settings,sections:['Work','Besties']}});
  await act(async()=>root.render(h(Sidebar)));
- const fire=(target,type)=>act(async()=>{target.dispatchEvent(Object.assign(new window.Event(type,{bubbles:true,cancelable:true}),{dataTransfer:{setData(){},setDragImage(){}}}));});
+ const fire=(target,type,types=['application/x-threebot-bot'])=>act(async()=>{const event=Object.assign(new window.Event(type,{bubbles:true,cancelable:true}),{dataTransfer:{types,setData(){},setDragImage(){}}});target.dispatchEvent(event);accepted=event.defaultPrevented;});
+ let accepted=false;
  const row=()=>host.querySelector('[aria-label="Chat with Moved"]').closest('[draggable]');
  const section=(name)=>host.querySelector(`[aria-label^="${name}, "]`)?.parentElement;
  assert.equal(host.querySelector('[aria-label="Main, main bot"]').closest('[draggable]'),null,'the Main Bot stays where it is');
  assert.equal(section('Unassigned'),undefined);
+ await fire(row(),'dragstart');await fire(section('Besties'),'dragover',['Files']);
+ assert.equal(accepted,false,'a dragged file is not a Bot');
  for(const target of [()=>section('Besties'),()=>section('Unassigned'),()=>host.querySelector('.pinned-bots')]){
   await fire(row(),'dragstart');await fire(target(),'dragover');await fire(target(),'drop');
  }

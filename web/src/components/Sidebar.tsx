@@ -33,6 +33,8 @@ const lastActivity = (bot: Bot, s = useApp.getState()) => {
   return (bot.mainThreadId ? s.previews[bot.mainThreadId]?.at : null) ?? thread?.updatedAt ?? bot.createdAt ?? "";
 };
 
+const BOT_DRAG = "application/x-threebot-bot";
+
 export function Sidebar({ wide = false }: { wide?: boolean }) {
   const bots = useApp((s) => s.bots);
   const projects = useApp((s) => s.projects);
@@ -219,13 +221,13 @@ export function Sidebar({ wide = false }: { wide?: boolean }) {
     onDragStart: (event) => {
       flushSync(() => setDragged(bot));
       event.dataTransfer.effectAllowed = "move";
-      event.dataTransfer.setData("application/x-threebot-bot", bot.slug);
+      event.dataTransfer.setData(BOT_DRAG, bot.slug);
       if (dragCard.current) event.dataTransfer.setDragImage(dragCard.current, 48, 48);
     },
     onDragEnd: () => { setDragged(null); setDropZone(null); },
   };
   const dropProps = (zone: string, patch: Partial<Bot>): HTMLAttributes<HTMLElement> => dragged ? {
-    onDragOver: (event: DragEvent) => { event.preventDefault(); setDropZone(zone); },
+    onDragOver: (event: DragEvent) => { if (event.dataTransfer.types.includes(BOT_DRAG)) { event.preventDefault(); setDropZone(zone); } },
     onDragLeave: (event: DragEvent) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropZone(null); },
     onDrop: (event: DragEvent) => {
       event.preventDefault();
